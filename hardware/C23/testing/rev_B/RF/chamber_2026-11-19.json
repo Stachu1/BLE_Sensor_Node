@@ -3,9 +3,9 @@
  "units": {
   "eirp_dBm": "total EIRP (both polarisations combined), dBm, calibrated by the lab software"
  },
- "axes": "elevation = theta from +Z, azimuth = phi; chamber X towards the receive antenna, Z up",
+ "axes": "elevation = theta from +Z, azimuth = phi. Assumed (not confirmed with the lab): chamber X towards the receive antenna along KiCad +X, Z up out of the board top, chamber Y = KiCad -Y. See CHAMBER.md",
  "eirp_dBm_layout": "eirp_dBm[i_azimuth][i_elevation]; azimuth 360 repeats azimuth 0",
- "grid_check": "grid_trp_sin_dBm = sin(theta) solid-angle integration of the 20 deg table; equals the report TRP for the flat noise-floor patterns but reads 0.12 dB (B9) and 0.55 dB (A1) low at 2440 MHz. grid_avg_dBm = linear mean of all 190 points, equals the report 'Average Power'.",
+ "grid_check": "grid_trp_sin_dBm = sin(theta) solid-angle integration of the 20 deg table. On 19 Nov it equals the report TRP for the flat noise-floor patterns but reads 0.12 dB (B9) and 0.55 dB (A1) low at 2440 MHz. grid_avg_dBm = linear mean of all 190 points, equals the report 'Average Power'.",
  "valid": "False for the B2 runs, measured 40 MHz off the carrier (noise floor only)",
  "measurements": [
   {

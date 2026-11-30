@@ -11,7 +11,7 @@ reports are EIRP and TRP directly.
   holder. No cable to the board.
 - Board taped to the positioner. One point every 20° in azimuth and elevation, both polarisations, combined by
   the software. RBW 1 MHz.
-- Receiver R&S ESR-26, receive antenna R&S HF907 (transducer `HF907.tdf`).
+- Receiver R&S ESR-26, receive antenna R&S HF907 (transducer `HF907.tdf`). Measurement distance 3 m (lab, 30 Nov).
 - Rev B was flashed from `main`, rev A from the tag `fw/BSN-C23-A` (rev A pin set).
 
 ## Files
@@ -85,13 +85,37 @@ built, with the pi network) was measured at 2440 MHz. The two B #2 runs show onl
 - Converting the sweeps to EIRP needs the measurement distance, which is not in the files. Which direction the
   board faced during the sweeps is not recorded.
 
+## Second session, 2026-11-30: B #3
+
+Same chamber, same software, measurement distance 3 m. B #3 on `cwtest` 2440 MHz 0 dBm, on its own CR2032 through
+the J1 jumper, two 100 µF caps fitted, J2 rotated to the PA side, no probe. The N52 runs of the same session are in
+`hardware/N52/testing/RF/CHAMBER.md`.
+
+| File | Board | Run | Measured at | Use |
+|---|---|---|---|---|
+| `chamber_2026-11-30/ch_01_B3_2440-7320-12200MHz.pdf` | B #3 | 09:21-09:44 | 2440 / 7320 / 12200 MHz | Result |
+| `chamber_2026-11-30/ch_02_B3_4880MHz.pdf` | B #3 | same run | 4880 MHz | Harmonics. Lab name `BSN-C23_3_A` is a typo (user, 30 Nov), it was saved between the two other B #3 files |
+| `chamber_2026-11-30/ch_03_B3_9760MHz.pdf` | B #3 | same run | 9760 MHz | Harmonics |
+
+At 2440 MHz: **TRP -0.62 dBm**, peak EIRP +2.36 dBm, directivity 2.98 dBi. B #9 on 19 Nov: TRP -0.74 dBm, peak EIRP
++1.54 dBm, directivity 2.27 dBi. The two boards agree on TRP within 0.12 dB. By the test set up on 24 Nov this
+points to the conducted measurement at J2 (-3.9 dBm on B #3), not to board spread, as the cause of the gap.
+Extracted with `chamber_extract.py` (now handles both sessions, `python chamber_extract.py 2026-11-30` for this one):
+`chamber_2026-11-30_pattern.csv`, `chamber_2026-11-30_summary.csv` and `chamber_2026-11-30.json` next to this file,
+same layout as the 19 Nov files (19 × 10 points, 20° steps, total EIRP in dBm). Grid TRP -0.52 dBm against the
+report -0.62 dBm, peak EIRP the same in both.
+
 ## Open
 
 - Chamber axes (user, 2026-11-24): X towards the receiving antenna (board X as in KiCad), Y to the left seen from
   the board, Z up. Right-handed, the usual convention for antenna measurements. Chamber Y is the opposite sign of
   KiCad Y (KiCad's Y points down on screen). Keep this in mind when comparing with the simulated pattern.
+  **Assumption, not confirmed (30 Nov):** neither the user nor the lab could say for sure that phi = 0 points
+  KiCad +X at the receiving antenna, or which way phi turns. TRP and peak EIRP do not depend on it, only the
+  comparison of the pattern with the simulation does.
 - [ ] Measurement distance and board direction for the two sweeps (ask the lab on the second session), to turn the sweep floor into an
-      EIRP limit for H2 to H5.
+      EIRP limit for H2 to H5. **Distance 3 m** (lab, 30 Nov, chamber measurement distance). Board direction for the
+      sweeps still open.
 - [x] Why the B #9 TRP is above the conducted power at J2 on B #3. Settled with the supervisor 2026-11-24: the
       chamber is the reference (calibrated). Possible causes of the gap, the author's and agreed as likely by the
       supervisor, not investigated: different boards
