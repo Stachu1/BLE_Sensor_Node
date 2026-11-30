@@ -57,6 +57,10 @@ Copied from the lab stick (`D:/3D radiation patterns`) and renamed. The original
 - The two sweeps are on A #1. The boards were mixed up during the session. The user told it was the board still on
   the J-Link afterwards, and its FICR ID read `82bf85646c20248b` (A #1). The sweep times overlap the A #2 3D run,
   as the 19 Nov sweeps overlapped the B #9 run, so the receiver clock and the report times do not agree. Carrier peak 87.7 dBuV/m in both sweeps.
+- Harmonic search: the carrier (87.7 dBuV/m) is the only peak in both sweeps. Highest point within 30 MHz of H2 to
+  H5 in the 1 kHz sweep: 45.9 / 45.4 / 49.3 / 50.0 dBuV/m, the same as the floor around them (median 48.7 dBuV/m,
+  rising towards 18 GHz with the antenna factor). No harmonic detected, each at least about 38 dB below the carrier
+  in the direction of the sweep.
 - The 19 Nov sweeps had 5001 points over 11 GHz (2.2 MHz per point). These have 691 points over 16 GHz.
 
 ## Results at 2440 MHz (from the reports)
