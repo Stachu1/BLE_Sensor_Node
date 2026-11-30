@@ -14,6 +14,7 @@
 #include <zephyr/dt-bindings/adc/nrf-saadc.h>
 #include <zephyr/sys/printk.h>
 #include <nrfx.h>
+#include <zephyr/drivers/clock_control/nrf_clock_control.h>
 
 #ifdef CONFIG_BT
 #include <zephyr/bluetooth/bluetooth.h>
@@ -677,9 +678,15 @@ void hwtest_carrier(void)
 	static uint8_t pkt[255];
 
 	memset(pkt, 0xFF, sizeof(pkt));
-	NRF_CLOCK->EVENTS_HFCLKSTARTED = 0;
-	NRF_CLOCK->TASKS_HFCLKSTART = 1;
-	while (!NRF_CLOCK->EVENTS_HFCLKSTARTED) {
+	/* Request the HFXO through the clock driver, not the CLOCK registers. With the LFRC as the 32 kHz source the
+	 * driver calibrates the RC every few seconds: it starts the HFXO, calibrates, then stops it again unless a user
+	 * still holds it. A direct TASKS_HFCLKSTART is not a user, so the HFXO was stopped after the first calibration
+	 * and the radio PLL fell back to HFINT (tone seen at about 2.11 GHz in the chamber on 30 Nov). The BT
+	 * controller request is a permanent hold that calibration never releases. */
+	z_nrf_clock_bt_ctlr_hf_request();
+	while ((NRF_CLOCK->HFCLKSTAT & (CLOCK_HFCLKSTAT_SRC_Msk | CLOCK_HFCLKSTAT_STATE_Msk)) !=
+	       ((CLOCK_HFCLKSTAT_SRC_Xtal << CLOCK_HFCLKSTAT_SRC_Pos) |
+		(CLOCK_HFCLKSTAT_STATE_Running << CLOCK_HFCLKSTAT_STATE_Pos))) {
 		wdt_feed();
 	}
 	NRF_RADIO->POWER = 1;
