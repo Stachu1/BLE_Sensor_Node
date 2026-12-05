@@ -32,7 +32,7 @@ Hand-modified boards are marked `A*` (see the root README).
 
 | Board | Date | Change | Reason |
 |---|---|---|---|
-| #1 | 2026-10-27 | Antenna side: 4.3 nH series and 2.1 pF shunt (the C23 match) | Same antenna as C23. Not re-matched: AE1 is fed from the other end than on C23 (rotated 180°, feed pad at x = 146.75 instead of 153.25) through a longer trace, so the match is only a starting point |
+| #1 | 2026-10-27 | Antenna side: 4.3 nH series and 2.1 pF shunt (the C23 match) | Same board shape and antenna as C23, mounted the same way. Not re-matched: the feed line to AE1 is slightly longer than on C23, so the match is only a starting point. Both AE1 pads are marked as feed in the datasheet, so the orientation of a single part is likely not significant |
 | #2 | 2026-10-27 | X1 reflowed | Checking the +127 ppm offset (no change) |
 | #2 | 2026-10-27 | PA network bypassed: 15 pF in series at L2 (DC block), L3 and L4 bridged, C14, C15, C16 removed. R4 0 Ω and J1 kept | The network cost 10–11 dB. Bypassed, the output matches the datasheet |
 | #2 | 2026-10-27 | Cleaned with IPA | Checking whether flux explains the high floor current (no change) |
