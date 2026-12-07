@@ -96,6 +96,92 @@ and plots in
 8.43 µC at 3.0 V agrees with the 8.57 µC from the 2026-11-25 meter run. VDD dip at 2.0 V supply 152 mV, lowest
 VDD 1.847 V.
 
+## Session 2026-12-07, A #3: floor at low supply voltage (T2)
+
+Same board (device ID `47a70671fbe71ff6`, read over SWD before the flash), `ble_beacon_min DRDY=0`, J-Link
+unplugged and the board power-cycled before the reading. Supply wired to the C2 pads.
+
+- **Meter:** Keysight 34465A, 100 PLC, **autozero off** (not noticed until the end of the session), 100 µA range
+  for the floor, 10 mA range for the 5 s runs. Supply voltage read with the same meter.
+- **Supply:** GW Instek GPD-3303S.
+
+| # | Build | Supply (mean / σ / n) | Range | Mean | σ | n | SEM |
+|---|---|---|---|---|---|---|---|
+| N6 | `make DRDY=0` | 2.400821 V / 33 µV / 58 | 100 µA | **0.308 µA** (308.443 nA) | 3.949 nA | 630 | 0.16 nA |
+| N7 | `make DRDY=0` | 2.000793 V / 14 µV / 47 | 100 µA | **0.302 µA** (302.158 nA) | 7.226 nA | 715 | 0.27 nA |
+| N8 | `make DRDY=0` | 3.000967 V / 14 µV / 51 | 100 µA | **0.320 µA** (319.535 nA) | 6.108 nA | 405 | 0.30 nA |
+
+Order of the runs: 2.4 V, 2.0 V, then 3.0 V, all after one power cycle.
+
+- **The floor falls with the supply voltage**, all three on the same meter: 0.320 µA at 3.0 V, 0.308 µA at 2.4 V
+  (-3.5 %), 0.302 µA at 2.0 V (-5.4 %). The rev A trend (+11 % at 2.4 V, +20 % at 2.0 V) does not hold on this
+  board. Cause not investigated.
+- **N8 agrees with N3** (0.320 against 0.323 µA on 2026-11-25, -1.1 %), so the 25 Nov reading stands.
+
+5 s average, `make DRDY=4`, J-Link unplugged and the board power-cycled after the flash, 10 mA range with
+autozero off:
+
+| # | Build | Supply (mean / σ / n) | Range | Mean | σ | n | SEM |
+|---|---|---|---|---|---|---|---|
+| N9 | `make DRDY=4` | 3.001522 V / 20 µV / 60 | 10 mA | **1.655 µA** | 2.099 µA | 406 | 0.104 µA |
+| N10 | `make DRDY=4` | 2.40067 V / 28 µV / 67 | 10 mA | **2.176 µA** | 2.409 µA | 425 | 0.117 µA |
+| N11 | `make DRDY=4` | 2.000643 V / 27 µV / 57 | 10 mA | **2.131 µA** | 2.742 µA | 976 | 0.088 µA |
+| N12 | `make DRDY=4` | 2.80472 V / 62 µV / 54 | 10 mA | **2.286 µA** | 2.182 µA | 430 | 0.105 µA |
+| N13 | `make DRDY=4` (repeat of N9) | 3.00052 V / – / – | 10 mA | **2.439 µA** | 2.097 µA | 543 | 0.090 µA |
+
+- **N13 does not agree with N9:** 2.439 against 1.655 µA at 3.0 V, same board, build, meter and range, the same
+  afternoon. That is 47 % and 5.7 combined SEM. The SEM does not cover the run-to-run spread of the 5 s readings.
+  Cause not investigated (see the note after the model table).
+
+- **N9 agrees with N5** (1.655 against 1.771 µA on 2026-11-25, -6.5 %, 1.0 combined SEM).
+- **N10 is 31 % above N9** (2.176 against 1.655 µA, 3.3 combined SEM). **N11 agrees with N10** (2.131 against
+  2.176 µA, 0.3 combined SEM), 29 % above N9.
+- **Against the model** (today's floor plus the T3 scope charge of 2026-11-26 over the 5.268 s period, measured at
+  3.0 V and 2.0 V, below):
+
+  | Supply | Measured | Model | Measured / model | Charge per event from the meter | Scope (T3) |
+  |---|---|---|---|---|---|
+  | 3.0 V | 1.655 µA | 1.920 µA | -14 % | 7.03 µC (21.1 µJ) | 8.43 µC |
+  | 2.4 V | 2.176 µA | 2.191 µA | -0.7 % | 9.84 µC (23.6 µJ) | 9.92 µC |
+  | 2.0 V | 2.131 µA | 2.508 µA | -15 % | 9.64 µC (19.3 µJ) | 11.62 µC |
+
+  The meter charge is (mean - floor) × 5.268 s. The 3.0 V reading of 25 Nov was also below the model (N5, -9 %).
+  The meter and the scope agree at 2.4 V only. Cause not investigated.
+- **Likely cause of the spread, not tested:** the 5 s runs (N9 to N13) were on the 10 mA range with autozero
+  off. The offset of that range is then not corrected between readings, and an offset change of a few tenths
+  of a µA between runs is the size of the spread. The floor runs (N6 to N8) were on the 100 µA range, also with
+  autozero off, and N8 repeats N3 (autozero on, 25 Nov) within 1 %. **N9 to N13 are not used for T2.**
+- **Offset of the 10 mA range** on this meter, inputs open, autozero on: -0.392 µA (measured with the C23 runs,
+  [`hardware/C23/testing/rev_B/Power/POWER_MEASUREMENTS.md`](../../../C23/testing/rev_B/Power/POWER_MEASUREMENTS.md)).
+
+Charge per event at 2.0 V, `make DRDY=7` (0.2 s), 10 mA range with **autozero on**:
+
+| # | Build | Supply | Range | Mean | σ | n | SEM |
+|---|---|---|---|---|---|---|---|
+| N14 | `make DRDY=7` (0.2 s) | 2.0005 V | 10 mA, autozero on | **53.32 µA** | 6.143 µA | 102 | 0.61 µA |
+
+- **Charge per event at 2.0 V from the meter:** (53.32 + 0.39 offset − 0.302 floor) µA × 0.2109 s =
+  **11.26 ± 0.13 µC** (22.5 µJ). The T3 scope run gave 11.62 µC, 3 % more. The period is the 3.0 V value of
+  2026-11-25, the 5 s period above did not change with the supply.
+- On the C23 B #1 the same comparison at 2.0 V gave the meter 16 % below the scope. B #1 has no bulk capacitor,
+  the N52 has 47 µF (smaller VDD dip in T3, 152 against 276 mV). Whether that is the reason is not investigated.
+
+After the session A #3 was flashed back to `make DRDY=4` (5 s).
+
+### T2 inputs for A #3 (2026-12-07)
+
+All on one meter with the settings above, except the scope charge (T3, 2026-11-26) and the 3.0 V meter charge
+(2026-11-25, other meter). Model = floor + charge / 5.268 s.
+
+| Supply | Floor | Charge per event | Model at 5 s |
+|---|---|---|---|
+| 3.0 V | 0.320 µA | 8.43 µC (scope), 8.57 µC (meter) | 1.92-1.95 µA |
+| 2.4 V | 0.308 µA | 9.92 µC (scope) | 2.19 µA |
+| 2.0 V | 0.302 µA | 11.26 µC (meter) to 11.62 µC (scope) | 2.44-2.51 µA |
+
+The direct 5 s readings (N5, N9-N13) are not used. They sit on the 10 mA range, where the offset is the size of
+the differences between them.
+
 ## Open (if there is time)
 
 - A second board.

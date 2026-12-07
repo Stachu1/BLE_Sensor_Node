@@ -103,9 +103,85 @@ ran on CR2032 cells in the flat, not on the bench PSU.
 The spread is 4.81 to 5.34 s (about ±5 %). It comes from the HDC2010 internal timer (likely, not
 investigated). The rev A value of 5.07 s used for B #1 above was therefore not this board's period.
 
+## Session 2026-12-07, B #1: floor at low supply voltage (T2)
+
+B #1 identified over SWD (FC:DE:C5:73:2F:67 at 0x4E000058), `pwrtest standby` flashed (`build/params`
+`standby 1000 5 1 5`, same as F1 on 2026-11-20). Meter Keysight 34465A, supply GW Instek GPD-3303S.
+
+- A first 3.0 V floor of about 0.40 µA was read on the 10 mA range by mistake and is discarded.
+- With autozero on, the σ of the floor readings is about 10 times higher than with autozero off (user, mean not
+  noted here yet). Cause not investigated. The runs below are with autozero off.
+
+| # | Build | Supply | Range | Mean | σ | n | SEM |
+|---|---|---|---|---|---|---|---|
+| F4 | `pwrtest standby` | 3.0005 V | 100 µA | **0.680 µA** (679.79 nA) | 24.43 nA | 425 | 1.2 nA |
+| F5 | `pwrtest standby` | 2.4005 V | 100 µA | **0.783 µA** (783.34 nA) | 13.55 nA | 405 | 0.7 nA |
+| F6 | `pwrtest standby` | 2.0005 V | 100 µA | **0.889 µA** (889.13 nA) | 32.76 nA | 424 | 1.6 nA |
+
+- **F4 agrees with F1** (0.680 against 0.684 µA on 2026-11-20, 1 mA range, -0.6 %).
+- **The floor rises at lower voltage on the C23:** +15.2 % at 2.4 V (F5) and +30.8 % at 2.0 V (F6). Rev A board
+  #1 gave +11 % and +20 % (2026-11-10). The N52 floor falls instead (-3.5 % and -5.4 %).
+- **Offset of the 10 mA range:** inputs open, autozero on, 100 PLC: **-0.392 µA** (σ 12 nA, n 30). So readings
+  on that range on this meter are about 0.39 µA low. The 2026-11-20 F3 and the 2026-11-25 N52 N5 runs were most
+  likely on a different meter of a similar model (user, 7 Dec), so their offset is not known. Only if it was of the
+  same size, F3 becomes 4.75 µA against the 4.89 µA model (gap 0.53 to
+  0.14 µA) and N52 N5 becomes 2.16 µA against the 1.95 µA model (from 9 % below to 11 % above). The offset of
+  the 100 µA range was not measured.
+
+`ble_sensor LOG=0 DRDY=7 RELOAD=0` (0.2 s) flashed after a fresh SWD identity check, supply 2.0 V, 10 mA range,
+autozero on.
+
+- **0.2 s period at 2.0 V:** 201.4 ± 0.8 ms (NINA, [`b1_drdy7_2v0.csv`](b1_drdy7_2v0.csv), 16:58-17:02,
+  1184 ids over 239 s, 749 received, VDD in the advert 1.965 V). At 3.0 V on 2026-11-23: 200.74 ± 0.6 ms. The two
+  agree within the combined error, as on the N52 at 5 s.
+
+| # | Build | Supply | Range | Mean | σ | n | SEM |
+|---|---|---|---|---|---|---|---|
+| F7 | `ble_sensor DRDY=7` (0.2 s) | 2.0 V | 10 mA, autozero on | **142.03 µA** | 10.61 µA | 102 | 1.05 µA |
+
+- **Charge per event at 2.0 V from the meter:** (142.03 + 0.39 offset − 0.889 floor) µA × 0.2014 s =
+  **28.5 ± 0.2 µC** (57.0 µJ at 2.0 V). The T3 scope run gave 33.91 µC at 2.0 V, so the meter is 16 % lower. At
+  3.0 V the two agreed (21.3 against 21.41 µC). Cause not investigated. One difference between the setups: the
+  scope run had 22.41 Ω in series, which pulls VDD at the board down during the event (lowest 1.712 V on B #1 at
+  2.0 V), the meter shunt on the 10 mA range is smaller (resistance not measured).
+
+`ble_sensor LOG=0 DRDY=5 RELOAD=0` (1 s) flashed next, after another SWD identity check (`0 10 0 0 1 5 0`).
+
+| # | Build | Supply | Range | Mean | σ | n | SEM |
+|---|---|---|---|---|---|---|---|
+| F8 | `ble_sensor DRDY=5` (1 s) | 3.0 V | 10 mA, autozero on | **21.20 µA** | 2.757 µA | 140 | 0.23 µA |
+
+- **Charge per event at 1 s:** (21.20 + 0.39 offset − 0.680 floor) µA × 1.005 s = **21.0 ± 0.2 µC**. The period
+  is not measured at 1 s, 1.005 s is from the B #1 ratio to nominal at 0.2 s (1.004) and 5 s (1.007).
+- **The charge per event does not change with the rate:** 21.0 µC at 1 s, 21.3 µC at 0.2 s (2026-11-20) and
+  21.41 µC from the scope at 5 s (T3), within 2 %. So the 0.2 s charge applies at 5 s, and the model is
+  floor + charge / period.
+- On the N52 A #3 the meter and the scope agree within 3 % at 2.0 V (11.26 against 11.62 µC, same session), so
+  the 16 % gap above is seen on B #1 only.
+
+After the session B #1 was flashed back to `ble_sensor LOG=0 DRDY=4 RELOAD=0` (`0 10 0 0 1 4 0`, hex 290,901 B).
+
+### T2 inputs for B #1 (2026-12-07)
+
+Floors on the 100 µA range (autozero off), charge from the scope (T3, 2026-11-26) and the meter, period 5.037 s
+(soak). Model = floor + charge / period.
+
+| Supply | Floor | Charge per event | Model at 5 s |
+|---|---|---|---|
+| 3.0 V | 0.680 µA | 21.0 µC (meter, 1 s) to 21.41 µC (scope) | 4.85-4.93 µA |
+| 2.4 V | 0.783 µA | 25.72 µC (scope) | 5.89 µA |
+| 2.0 V | 0.889 µA | 28.5 µC (meter, 0.2 s) to 33.91 µC (scope) | 6.55-7.62 µA |
+
+- **The HDC2010 period does not change with the supply:** 0.2 s on B #1 (200.74 and 201.4 ms at 3.0 and 2.0 V),
+  5 s on the N52 A #3 (5.2676 and 5.2680 s). The same sensor part on both boards.
+- The direct 5 s readings (F3 and the N52 runs) are not used for T2. On the 10 mA range the offset (-0.39 µA on
+  the 7 Dec meter) is the size of their gap to the model.
+
 ## Open
 
-- Why the 5 s average is below the model (see T1 result). A third rate (`DRDY=5`, 1 s) on one board would show
-  whether the charge per event changes with the rate.
+- Why the 5 s average is below the model (see T1 result). **7 Dec:** the charge per event does not change with
+  the rate (F8, 1 s), and the 10 mA range offset of the 7 Dec meter (-0.39 µA) is the size of the gap. Whether
+  the 20 Nov meter had the same offset is not known.
+- Why the meter gives 16 % less charge than the scope at 2.0 V on B #1 (F7), but not on the N52.
 - The F3 periods above are from the cell at room temperature in the flat, not from the bench run. Likely close,
   not checked.
