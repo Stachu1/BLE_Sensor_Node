@@ -50,12 +50,16 @@ Session 1 stays here as a record.
 | C23-B | B #3, FC:DE:C5:73:2F:60, printed IFA, two 100 µF caps, J2 rotated 180°. Chamber TRP -0.62 dBm. Not the B #2 of session 1. Rev B app at 0.2 s |
 | N52-A | A #1, DF:55:EE:37:04:CD, printed MIFA, `ble_beacon_min` at 0.2 s. Chamber TRP -4.85 dBm |
 | TX power | 0 dBm on all three |
-| Receiver | NINA-W156, `bsn_scan_nina.py --live --csv`, live table and landmark marks (9 Dec) |
-| Distances | landmarks, about 1, 16, 48, 98 and 163 m (user). Same field as session 1 |
-| Supply | coin cells. VDD at the end: C23-A 3.16 V, C23-B 3.04 V, N52-A 2.98 V |
+| Node placement | on a cardboard box on wooden pallets, about 1 m above the ground (read from the photo, box height known). Order from left to right seen from the receiver: C23-A, C23-B, N52-A. All three with the board normal from the top layer towards the receiver (+Z). The mount was re-staged and photographed afterwards, exactly as on the walk (user) |
+| Receiver | NINA-W156 on a development fixture, taped by its USB cable to the laptop so it is not held or covered by the laptop. The laptop was carried by hand, so the NINA's angle changed while walking and its gain towards the nodes was not constant. `bsn_scan_nina.py --live --csv`, live table and landmark marks (9 Dec) |
+| Body | walking out: the boards behind the user. At each stop: turned round to face the boards. Walking back: facing the boards |
+| Other Bluetooth | the user's phone with Bluetooth on, in a pocket. The 1 m loss outdoors (9-18 %) was well below the office value (about 60 %) |
+| Distances | Google Maps measuring tool between landmarks: the start, the end of the parking lot (about 16 m), the start of the grass (about 48 m), level with a building (about 98 m), the end of the field where a road begins (about 163 m) |
+| Site | same field and the same path as session 1, more stops. Nothing in the line of sight. Parked cars and small buildings to the side and a few metres behind the boards |
+| Weather | wet grass, no wind, very light drizzle |
+| Supply | coin cells, the C23-A cell fresh, the other two almost fresh (about 3 V). VDD at the end: C23-A 3.16 V, C23-B 3.04 V, N52-A 2.98 V |
 | Temperature | from the nodes, about 15-17 °C at the start (just brought outside) falling to about 9 °C |
-| Differences to session 1 | boards mounted lower, NINA turned differently relative to the laptop and the walking direction (user) |
-| To confirm by the user | mount height and board orientation, order of the boards, NINA orientation and height, weather |
+| Differences to session 1 | boards at about 1 m instead of about 2 m, NINA turned differently relative to the laptop and the walking direction, the user turned round at each stop |
 
 ### Marks and stops
 
@@ -74,8 +78,8 @@ Walking speed from the marks: 1.18 m/s (48 to 98 m), 1.28 m/s (98 to 163 m), 1.1
 **The user turned at the stops (user, 2026-12-09).** At each stop the user turned round from the walking
 direction ("rotated so back facing the boards"), and the user gives that as the cause of the RSSI step up at the
 start of each stop in the time plot. Back at 1 m the user turned as well, which shows as the sharp drop in RSSI
-near the end of the log. So the body and the NINA faced one way while walking and another way while standing,
-and the stop values are for the standing orientation.
+near the end of the log. Walking out, the boards were behind the user, so the body was between the boards and the NINA. At the stops and
+walking back the user faced the boards. The stop values are for the facing orientation.
 
 ### Data and processing
 
@@ -93,8 +97,9 @@ and the stop values are for the standing orientation.
 ### Limits of this run
 
 - One pass, one orientation, one board of each variant.
-- The user's body and the NINA were turned differently while walking and while standing (see Marks and stops),
-  so walking readings and stop readings are not directly comparable.
+- The user's body was between the boards and the NINA while walking out and not at the stops (see Marks and
+  stops), so walking readings and stop readings are not directly comparable. The NINA's angle also changed while
+  walking (laptop carried by hand).
 - The range limit was not reached for any board. 163 m was the end of the field.
 - Part of the loss is the receiver's own (the 1 m value), and how much of it depends on the BLE traffic around
   it.
