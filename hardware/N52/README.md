@@ -62,14 +62,19 @@ Regenerate the panel after a board change (from `hardware/N52`):
 
 ### Bring-up status
 
-Three boards assembled, all pass the 11-point hardware self-test (`hwtest`). Details in
-[`firmware/N52/BRINGUP.md`](../../firmware/N52/BRINGUP.md). Parts for about seven more are on hand.
+Eight boards working, all pass the 11-point hardware self-test (`hwtest`). Details in
+[`firmware/N52/BRINGUP.md`](../../firmware/N52/BRINGUP.md).
 
 | Board | BLE address | Status |
 |---|---|---|
 | A #1 | DF:55:EE:37:04:CD | `hwtest` 11/11. Used to develop the tests |
 | A #2 | C2:D7:6D:9C:B3:20 | A\*: HDC2010 reworked (SDA and INT held low). Then `hwtest` 11/11, `ble_sensor` flashed |
 | A #3 | DB:1C:AA:DB:F2:9D | `hwtest` 11/11, BTHome seen on the scanner. `ble_beacon_min` measured at 1.706 µA average |
+| A #4 | C9:B4:27:18:56:11 | A\*: nRF52805 (U2) reballed (32 MHz crystal did not start). Then `hwtest` 11/11, `ble_beacon_min` flashed |
+| A #5 | CD:7C:8D:C8:9F:C8 | `hwtest` 11/11, `ble_beacon_min` flashed, seen on the scanner |
+| A #6 | DD:63:30:4F:29:49 | `hwtest` 11/11, `ble_beacon_min` flashed, seen on the scanner |
+| A #7 | E7:85:97:65:F2:16 | `hwtest` 11/11, `ble_beacon_min` flashed, seen on the scanner |
+| A #8 | C6:16:80:C0:5E:AC | A\*: reflowed (debug port stopped powering up after the first `hwtest` flash). Then `hwtest` 11/11, `ble_beacon_min` flashed, seen on the scanner |
 
 ### Test results
 
@@ -85,3 +90,5 @@ Hand-modified boards are marked `A*` (see the root README).
 | Board | Date | Change | Reason |
 |---|---|---|---|
 | A #2 | by 2026-11-23 | HDC2010 (U1) reworked | First `hwtest` failed: SDA and INT held low by U1 (bad joint or short) |
+| A #4 | 2026-11-27 | nRF52805 (U2) removed, reballed and refitted | 32 MHz crystal did not start. Reflowing X1 did not help. Cause: a bad U2 ball joint at XC1/XC2 |
+| A #8 | 2026-12-08 | Board reflowed | After the first `hwtest` flash (supply limited to 5 mA) SWD failed with "Failed to power up DAP", also after a power cycle. Cause not found |

@@ -17,12 +17,13 @@ SEGGER J-Link (S/N 853003024).
 | A #5 | `021d3af38762087e` | `CD:7C:8D:C8:9F:C8` (advertising seen on the scanner) | 11/11 pass | `ble_beacon_min` (default, 5 s), 2026-11-27 | Assembled 2026-11-27, no rework. Crystal start 364 us, HFINT vs HFXO +1.43 %, VDD 3009 mV, DC/DC 3008-3009 mV. |
 | A #6 | `31e8bc69b2c7d20e` | `DD:63:30:4F:29:49` (advertising seen on the scanner) | 11/11 pass | `ble_beacon_min` (default, 5 s), 2026-11-27 | Assembled 2026-11-27, no rework. Crystal start 365 us, HFINT vs HFXO +1.58 %, VDD 3013 mV, DC/DC 3013-3014 mV. |
 | A #7 | `625706a172298173` | `E7:85:97:65:F2:16` (advertising seen on the scanner) | 11/11 pass | `ble_beacon_min` (default, 5 s), 2026-11-27 | Assembled 2026-11-27, no rework. Crystal start 371 us, HFINT vs HFXO +2.66 % (highest so far, limit 3 %), VDD 3010 mV, DC/DC 3010-3012 mV. |
+| A #8 | `32bb14c25c4b7e7e` | `C6:16:80:C0:5E:AC` (advertising seen on the laptop scanner) | 11/11 pass (after reflow) | `ble_beacon_min` (default, 5 s), 2026-12-08 | Assembled 2026-12-08. `soc` passed, then the first hwtest flash was done with the supply current limit at 5 mA. After it, every SWD access failed with "Failed to power up DAP" (DP ID read, debug power-up not acknowledged, CTRL/STAT `0xD0000040`), also after a power cycle with a higher limit and with nRESET held low. Cause not found. Reflowed, then crystal start 361 us, HFINT vs HFXO +2.02 %, VDD 3004 mV, DC/DC 3001-3003 mV, all pass. BTHome decoded on the laptop (bleak): 25.67 C, 27.53 %RH, 3.006 V. |
 
 **BLE addresses:** `ble_sensor` advertises with the *identity* address, a fixed static random address derived from the
 chip's factory address registers (FICR `DEVICEADDR`, top two bits set). It does not rotate. The address is not the
 same as the device ID above. The values in the table were taken from the scanner. With a board connected,
 `python firmware\N52\hwtest\scripts\hwtest.py soc` prints the address the script expects ("BLE address"); that
-derivation matched the scanner on A #4 to A #7 (ble_beacon_min, 2026-11-27); A #1 to A #3 were taken from the scanner directly.
+derivation matched the scanner on A #4 to A #8 (ble_beacon_min, 2026-11-27 and 2026-12-08); A #1 to A #3 were taken from the scanner directly.
 
 ### Hwtest results (last run per board)
 
