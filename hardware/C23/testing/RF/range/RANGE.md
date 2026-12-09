@@ -1,7 +1,104 @@
 # BSN-C23 line-of-sight range (walk test)
 
 Rev A (chip antenna) and rev B (trace IFA) side by side, outdoors, received by a u-blox NINA-W15 while walking
-away. First session on 2026-11-20.
+away. First session on 2026-11-20. Second session on 2026-12-09 with three boards at once, including the
+BSN-N52-A, and packet loss per stop ([Session 2](#session-2-2026-12-09-three-boards)).
+
+**The thesis uses session 2 only (decision 2026-12-09).** The two sessions are not combined: in session 2 the
+boards were mounted lower and the NINA was turned differently relative to the laptop and the walking direction.
+Session 1 stays here as a record.
+
+## Session 2 (2026-12-09): three boards
+
+### Result
+
+- **All three boards were received at 163 m**, the end of the field, and the whole way out and back.
+- Packet loss and mean RSSI at each stop (outbound, standing still at the landmark):
+
+| Stop | C23-A #3 loss | C23-B #3 loss | N52-A #1 loss | C23-A #3 RSSI | C23-B #3 RSSI | N52-A #1 RSSI |
+|---|---|---|---|---|---|---|
+| 1 m | 15.2 % | 8.9 % | 17.7 % | -50.8 dBm | -41.8 dBm | -45.4 dBm |
+| 16 m | 24.0 % | 18.9 % | 18.8 % | -73.5 dBm | -64.2 dBm | -70.2 dBm |
+| 48 m | 22.0 % | 12.8 % | 18.4 % | -84.1 dBm | -74.6 dBm | -81.6 dBm |
+| 98 m | 50.2 % | 20.4 % | 66.3 % | -90.4 dBm | -82.0 dBm | -91.4 dBm |
+| 163 m | 81.1 % | 58.7 % | 92.2 % | -91.2 dBm | -89.1 dBm | -93.9 dBm |
+| 1 m (back) | 16.4 % | 17.2 % | 15.4 % | -55.8 dBm | -46.4 dBm | -52.5 dBm |
+
+- **Up to 48 m the loss stays at the 1 m level** (about 9 to 24 %). That part is the NINA's own loss (see the
+  office test below). From 98 m it rises, least on the C23-B.
+- **C23-B reads the highest RSSI at every stop**, 8.4 to 9.5 dB over the C23-A out to 98 m. The C23-A and N52-A
+  are within about 5 dB of each other. The order is the same as the chamber TRP (B #3 -0.62, A #1 -4.52,
+  N52 A #1 -4.85 dBm), but the C23-B lead is about twice the 3.9 dB TRP difference. The walk is one direction
+  only and the chamber C23-A board was A #1, not A #3. Not investigated.
+- At 163 m the N52-A had a gap of 32 s with nothing received (148 packet ids), the longest in the run. The C23-A
+  had 9.2 s, the C23-B 2.8 s.
+- Mean RSSI is over the received packets only. At 98 and 163 m most packets are lost, and the lost ones are
+  likely the weak ones, so the mean there is biased high. The loss is the better measure at those stops.
+- Office test before the walk (same boards next to the NINA, indoors at OJ): about 60 % loss on all three, and
+  the same with one board alone. Outdoors at 1 m it was 9 to 18 %. The indoor loss is likely the other BLE
+  traffic at OJ reaching the NINA, not investigated.
+
+![RSSI against time](dt_02_C23AB_N52A_0s2_0dBm_time.png)
+
+![Mean RSSI and loss per stop](dt_02_C23AB_N52A_0s2_0dBm_stops.png)
+
+### Setup
+
+| | |
+|---|---|
+| C23-A | A #3, FC:DE:C5:73:2F:7B, chip antenna, `revA_prebuild/B14_drdy0s2_no_reload_LOG0`. Same board as session 1. RH reads 0 % (known) |
+| C23-B | B #3, FC:DE:C5:73:2F:60, printed IFA, two 100 µF caps, J2 rotated 180°. Chamber TRP -0.62 dBm. Not the B #2 of session 1. Rev B app at 0.2 s |
+| N52-A | A #1, DF:55:EE:37:04:CD, printed MIFA, `ble_beacon_min` at 0.2 s. Chamber TRP -4.85 dBm |
+| TX power | 0 dBm on all three |
+| Receiver | NINA-W156, `bsn_scan_nina.py --live --csv`, live table and landmark marks (9 Dec) |
+| Distances | landmarks, about 1, 16, 48, 98 and 163 m (user). Same field as session 1 |
+| Supply | coin cells. VDD at the end: C23-A 3.16 V, C23-B 3.04 V, N52-A 2.98 V |
+| Temperature | from the nodes, about 15-17 °C at the start (just brought outside) falling to about 9 °C |
+| Differences to session 1 | boards mounted lower, NINA turned differently relative to the laptop and the walking direction (user) |
+| To confirm by the user | mount height and board orientation, order of the boards, NINA orientation and height, weather |
+
+### Marks and stops
+
+Marks pressed by the user ([`dt_02_..._marks.csv`](dt_02_C23AB_N52A_0s2_0dBm_marks.csv)): 1 at about 1 m, 2 at
+16 m, 3 at about 48 m, 4 moving again, 5 at about 98 m, 6 moving again, 7 at about 163 m, 8 walking back steadily,
+9 back at about 1 m. Stops used by [`plot_range_dt02.py`](plot_range_dt02.py):
+
+- 1 m: from when the C23-A was first heard (it got its cell after the scanner started) to mark 1, 30.6 s.
+- 16 m: 2 s after mark 2 to 30 s after it. No "moving again" mark here. The walk to 48 m (32 m at the measured
+  1.2 m/s) took about 27 s of the 64 s between marks 2 and 3, so the first 30 s are taken as standing.
+- 48, 98 and 163 m: 2 s after the arrival mark to the "moving again" mark (44, 54 and 101 s).
+- 1 m back: 2 s after mark 9 to the end of the log, 35 s.
+
+Walking speed from the marks: 1.18 m/s (48 to 98 m), 1.28 m/s (98 to 163 m), 1.19 m/s back.
+
+**The user turned at the stops (user, 2026-12-09).** At each stop the user turned round from the walking
+direction ("rotated so back facing the boards"), and the user gives that as the cause of the RSSI step up at the
+start of each stop in the time plot. Back at 1 m the user turned as well, which shows as the sharp drop in RSSI
+near the end of the log. So the body and the NINA faced one way while walking and another way while standing,
+and the stop values are for the standing orientation.
+
+### Data and processing
+
+- [`dt_02_C23AB_N52A_0s2_0dBm.csv`](dt_02_C23AB_N52A_0s2_0dBm.csv): 13:50:34 to 14:01:05, 5,317 rows, one per new
+  packet id. Same columns as session 1, times in ms.
+- [`dt_02_C23AB_N52A_0s2_0dBm_stops.csv`](dt_02_C23AB_N52A_0s2_0dBm_stops.csv): the numbers of the table above,
+  with RSSI min and max and the longest gap per stop.
+- Loss = missing ids over ids sent, from the gaps in the 8-bit packet id between the first and the last packet
+  received in the stop. No id went backwards in the run.
+- **The C23 boards do not send at a fixed interval.** Mean time per packet id over the run: C23-B #3 194 ms,
+  C23-A #3 213 ms, N52-A #1 217 ms, while the median time between consecutive ids is 223-224 ms on all three.
+  On the C23 boards some ids follow about 110 ms after the last one. Cause not investigated. It does not affect
+  the loss above (counted from ids), but a loss from the stop length and a fixed interval would be wrong.
+
+### Limits of this run
+
+- One pass, one orientation, one board of each variant.
+- The user's body and the NINA were turned differently while walking and while standing (see Marks and stops),
+  so walking readings and stop readings are not directly comparable.
+- The range limit was not reached for any board. 163 m was the end of the field.
+- Part of the loss is the receiver's own (the 1 m value), and how much of it depends on the BLE traffic around
+  it.
+- Distances from landmarks, about 3 m (user's estimate for session 1).
 
 ## Result (2026-11-20)
 

@@ -7,6 +7,7 @@ bsn_scan_nina.py - bsn_scan.py, but receiving through a u-blox NINA-W15 (u-conne
     python bsn_scan_nina.py --port COM5 --mac AA:BB:CC:DD:EE:FF
     python bsn_scan_nina.py --all            # print every advertisement, not just new packet ids
     python bsn_scan_nina.py --csv log.csv    # also append decoded readings to a CSV file (same columns as bsn_scan.py)
+    python bsn_scan_nina.py --live --csv walk.csv   # live table of all nodes, for the range walk
     python bsn_scan_nina.py --setup          # one time: enable Bluetooth LE (central) on the module, save, restart
 
 The module cannot scan continuously. AT+UBTD runs one discovery window (at most 40 s), so the
@@ -14,19 +15,38 @@ script starts a new window as soon as the module reports the last one finished (
 tens of ms). Prints one line per new reading (BTHome packet id), with RSSI. Stop with Ctrl+C, which
 also prints the packets received and lost per node (from gaps in the 8-bit packet id).
 
+--live replaces the scrolling lines with a table redrawn twice a second, one row per node: last RSSI,
+mean RSSI and packet loss over the last --span seconds, loss since the start, seconds since the node was
+last heard, the measured interval and the decoded values. The CSV gets every new reading as before.
+While --live runs (Windows console), Space or Enter logs a landmark mark, a digit key logs a mark with
+that digit as its label, and q stops. Marks go to <csv name>_marks.csv (time, mark number, key) and are
+listed at the end.
+
+Packet loss counts packet ids that were never received. A gap of 256 or more ids is recovered from the
+time since the last reading and the node's measured interval. Part of the loss is the NINA's own (13 to
+18 % seen at home on 2026-11-20), so take a reference at close range first.
+
 Discovery type 4 is used. On NINA-W15 firmware 4.2.0 (checked 2026-11-20) type 1 reports a device
 only once per window and type 4 reports every advert, the opposite of what the names suggest.
 Before that fix the script logged one advert per node per window.
 """
 import argparse
+import collections
 import csv
 import datetime as dt
+import os
 import sys
 import time
+from pathlib import Path
 
 import serial
 
 from bsn_scan import decode_bthome
+
+try:
+    import msvcrt  # Windows console keys for the marks in --live
+except ImportError:
+    msvcrt = None
 
 BTHOME_UUID16 = 0xFCD2
 AD_NAME_SHORT = 0x08
@@ -35,6 +55,7 @@ AD_SERVICE_DATA_16 = 0x16
 
 MAX_WINDOW_S = 40.0  # u-connectXpress limit for AT+UBTD discovery_length (40000 ms)
 DISCOVERY_TYPE = 4  # every advert on NINA-W15 4.2.0, type 1 gives one report per device per window
+REDRAW_S = 0.5  # live table refresh
 
 
 def parse_ad(data: bytes) -> tuple[str | None, bytes | None]:
@@ -144,6 +165,51 @@ def setup(nina: Nina) -> None:
     print("Module:", " ".join(nina.command("AT+UBTLE?")), "(1 = central, Bluetooth LE on)")
 
 
+class Node:
+    """Per-node counters. Loss is counted from gaps in the 8-bit packet id."""
+
+    def __init__(self, addr: str):
+        self.addr = addr
+        self.name = ""
+        self.rx = 0
+        self.lost = 0
+        self.last_pkt: int | None = None
+        self.last_t: float | None = None  # monotonic time of the last new packet id
+        self.period: float | None = None  # interval between packet ids, smoothed
+        self.rssi: int | None = None
+        self.values: dict = {}
+        self.recent: collections.deque = collections.deque()  # (t, rssi, missing before this packet)
+
+    def new_packet(self, pkt: int, rssi: int, t: float) -> int:
+        """Counts one new packet id, returns how many ids were missed before it."""
+        missing = 0
+        if self.last_pkt is not None:
+            gap = (pkt - self.last_pkt) % 256
+            missing = gap - 1
+            elapsed = t - self.last_t
+            if self.period:
+                wraps = round((elapsed / self.period - gap) / 256)  # dropouts of 256 ids or more
+                if wraps > 0:
+                    missing += 256 * wraps
+            if gap == 1 and elapsed > 0:
+                self.period = elapsed if self.period is None else 0.9 * self.period + 0.1 * elapsed
+        self.rx += 1
+        self.lost += missing
+        self.last_pkt, self.last_t, self.rssi = pkt, t, rssi
+        self.recent.append((t, rssi, missing))
+        return missing
+
+    def window(self, now: float, span: float) -> tuple[float | None, float | None]:
+        """Mean RSSI and loss in % over the last span seconds."""
+        while self.recent and self.recent[0][0] < now - span:
+            self.recent.popleft()
+        if not self.recent:
+            return None, None
+        rx = len(self.recent)
+        lost = sum(m for _, _, m in self.recent)
+        return sum(r for _, r, _ in self.recent) / rx, 100 * lost / (rx + lost)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", default="COM9", help="NINA-W15 serial port (default: COM9)")
@@ -154,6 +220,8 @@ def main() -> None:
     ap.add_argument("--name", default="BSN-", help="name prefix filter when --mac is not given (default: BSN-)")
     ap.add_argument("--all", action="store_true", help="print every advertisement, including repeats")
     ap.add_argument("--csv", help="append decoded readings to this CSV file")
+    ap.add_argument("--live", action="store_true", help="live table of all nodes instead of one line per reading, marks with Space/Enter/digits")
+    ap.add_argument("--span", type=float, default=10.0, help="seconds for the live mean RSSI and loss (default: 10)")
     ap.add_argument("--time", type=float, default=0, help="stop after this many seconds (default: run until Ctrl+C)")
     ap.add_argument("--verbose", action="store_true", help="also print the start of every discovery window")
     ap.add_argument("--setup", action="store_true", help="enable Bluetooth LE on the module (stored in flash), then exit")
@@ -173,14 +241,83 @@ def main() -> None:
         sys.exit("Bluetooth LE is disabled on the module (+UBTLE:0). Run once with --setup.")
 
     want_mac = args.mac.replace("-", ":").upper() if args.mac else None
-    stats: dict[str, list[int]] = {}  # address -> [received, lost]
+    nodes: dict[str, Node] = {}
     names: dict[str, str] = {}  # address -> name, the name can come from the advert or a scan response
-    last_packet: dict[str, int] = {}
     seen_any = False
     windows = 0
     csv_file = open(args.csv, "a", newline="") if args.csv else None
     writer = csv.writer(csv_file) if csv_file else None
+    marks_path = Path(args.csv).with_name(Path(args.csv).stem + "_marks.csv") if args.csv else None
+    marks: list[tuple[str, int, str]] = []
     mode = 1 if args.active else 2
+    t_start = time.monotonic()
+    status = ""  # last message, shown under the live table
+    last_draw = 0.0
+
+    if args.live:
+        os.system("")  # turns on ANSI escape codes in the Windows console
+        sys.stdout.write("\x1b[?25l\x1b[2J")  # hide the cursor, clear the screen
+
+    def note(msg: str) -> None:
+        nonlocal status
+        msg = f"{dt.datetime.now():%H:%M:%S}  {msg}"
+        if args.live:
+            status = msg
+        else:
+            print(msg, file=sys.stderr, flush=True)
+
+    def draw(force: bool = False) -> None:
+        nonlocal last_draw
+        now = time.monotonic()
+        if not args.live or (not force and now - last_draw < REDRAW_S):
+            return
+        last_draw = now
+        el = int(now - t_start)
+        out = [f"BSN live scan  {dt.datetime.now():%H:%M:%S}  running {el // 60}:{el % 60:02d}  windows {windows}"
+               f"  CSV {args.csv or '-'}",
+               f"Marks {len(marks)}" + (f", last #{marks[-1][1]} '{marks[-1][2]}' at {marks[-1][0][11:19]}" if marks else "")
+               + "   Space/Enter = mark, 0-9 = mark with label, q = stop",
+               "",
+               f"{'name':10s} {'addr':5s} {'RSSI':>5s} {f'mean{args.span:g}s':>8s} {f'loss{args.span:g}s':>8s}"
+               f" {'loss all':>9s} {'rx':>6s} {'age s':>6s} {'int ms':>7s} {'pkt':>4s} {'T C':>6s} {'RH %':>6s} {'VDD':>6s}"]
+        for n in sorted(nodes.values(), key=lambda n: (n.name, n.addr)):
+            mean, loss = n.window(now, args.span)
+            total = n.rx + n.lost
+            age = now - n.last_t
+            v = n.values
+            row = (f"{n.name[:10]:10s} {n.addr[-5:]:5s} {n.rssi:5d} "
+                   f"{'-' if mean is None else f'{mean:.1f}':>8s} {'-' if loss is None else f'{loss:.1f}%':>8s} "
+                   f"{100 * n.lost / total:8.1f}% {n.rx:6d} {age:6.1f} "
+                   f"{'-' if n.period is None else f'{1000 * n.period:.0f}':>7s} {n.last_pkt:4d} "
+                   + "".join(f" {v[k]:6.2f}" if isinstance(v.get(k), float) else f" {'-':>6s}"
+                             for k in ("temp_C", "rh_pct", "vdd_V")))
+            if age > max(3.0, 5 * (n.period or 0)):
+                row = f"\x1b[31m{row}\x1b[0m"  # red: not heard for a while
+            out.append(row)
+        if not nodes:
+            out.append("(no node heard yet)")
+        out += ["", status]
+        sys.stdout.write("\x1b[H" + "".join(line + "\x1b[K\n" for line in out) + "\x1b[J")
+        sys.stdout.flush()
+
+    def keys() -> None:
+        """Marks and quit from the keyboard (Windows console only)."""
+        while msvcrt and args.live and msvcrt.kbhit():
+            k = msvcrt.getwch()
+            if k in ("\x00", "\xe0"):  # arrow and function keys come as two characters
+                msvcrt.getwch()
+                continue
+            if k in ("q", "Q"):
+                raise KeyboardInterrupt
+            if k in (" ", "\r") or k.isdigit():
+                label = "" if k in (" ", "\r") else k
+                mark = (dt.datetime.now().isoformat(timespec="milliseconds"), len(marks) + 1, label)
+                marks.append(mark)
+                if marks_path:
+                    with open(marks_path, "a", newline="") as f:
+                        csv.writer(f).writerow(mark)
+                note(f"mark #{mark[1]} '{label}'")
+                draw(force=True)
 
     def on_adv(addr: str, rssi: int, name: str, data: bytes) -> None:
         nonlocal seen_any
@@ -196,22 +333,22 @@ def main() -> None:
 
         values = decode_bthome(payload) if payload else {"error": "no BTHome service data"}
         pkt = values.get("packet")
-        if not args.all and pkt is not None and last_packet.get(addr) == pkt:
+        node = nodes.get(addr)
+        if not args.all and pkt is not None and node is not None and node.last_pkt == pkt:
             return
-        prev = last_packet.get(addr)
-        last_packet[addr] = pkt
         seen_any = True
-        if pkt is not None:
-            st = stats.setdefault(addr, [0, 0])  # received, lost
-            st[0] += 1
-            if prev is not None:
-                st[1] += (pkt - prev - 1) % 256  # 8-bit id, a gap of 256 or more adverts is not seen
+        now_dt = dt.datetime.now()
+        if pkt is not None and (node is None or node.last_pkt != pkt):
+            node = nodes.setdefault(addr, Node(addr))
+            node.name = local_name
+            node.values = values
+            node.new_packet(pkt, rssi, time.monotonic())
 
-        now = dt.datetime.now().strftime("%H:%M:%S")
-        fields = "  ".join(f"{k}={v:.2f}" if isinstance(v, float) else f"{k}={v}" for k, v in values.items())
-        print(f"{now}  {addr}  {local_name or '?':10s} RSSI {rssi:4d} dBm  {fields}", flush=True)
+        if not args.live:
+            fields = "  ".join(f"{k}={v:.2f}" if isinstance(v, float) else f"{k}={v}" for k, v in values.items())
+            print(f"{now_dt:%H:%M:%S}  {addr}  {local_name or '?':10s} RSSI {rssi:4d} dBm  {fields}", flush=True)
         if writer and "error" not in values:
-            writer.writerow([dt.datetime.now().isoformat(timespec="seconds"), addr, rssi,
+            writer.writerow([now_dt.isoformat(timespec="milliseconds"), addr, rssi,
                              values.get("packet"), values.get("temp_C"), values.get("rh_pct"),
                              values.get("vdd_V"), values.get("battery_pct")])
             csv_file.flush()
@@ -221,14 +358,16 @@ def main() -> None:
         nonlocal windows
         nina.send(cmd)
         windows += 1
-        if args.verbose:
+        if args.verbose and not args.live:
             print(f"{dt.datetime.now():%H:%M:%S}  -- window {windows} ({window:.1f} s)", flush=True)
         t_end = time.monotonic() + window + 5
         while True:
+            keys()
+            draw()
             line = nina.readline()
             if line is None:
                 if time.monotonic() > t_end:
-                    print("No end of window from the module, restarting the scan.", file=sys.stderr, flush=True)
+                    note("No end of window from the module, restarting the scan.")
                     return
                 continue
             if line.startswith("+UBTD:"):
@@ -240,16 +379,19 @@ def main() -> None:
             elif line == "OK":
                 return
             elif line == "ERROR":
-                print(f"{cmd} -> ERROR, retrying in 1 s", file=sys.stderr, flush=True)
+                note(f"{cmd} -> ERROR, retrying in 1 s")
                 time.sleep(1)
                 return
             elif line == "+STARTUP":
-                print("Module restarted, restarting the scan.", file=sys.stderr, flush=True)
+                note("Module restarted, restarting the scan.")
                 time.sleep(0.5)
                 return
 
     target = want_mac or f"name starting with '{args.name}'"
-    print(f"Scanning for {target} through the NINA, {args.window:g} s windows ... (Ctrl+C to stop)", flush=True)
+    if not args.live:
+        print(f"Scanning for {target} through the NINA, {args.window:g} s windows ... (Ctrl+C to stop)", flush=True)
+    else:
+        note(f"Scanning for {target}, {args.window:g} s windows")
     t_stop = time.monotonic() + args.time if args.time else None
     try:
         while True:
@@ -263,19 +405,27 @@ def main() -> None:
             try:
                 scan_window(cmd, window)
             except serial.SerialException as e:
-                print(f"{dt.datetime.now():%H:%M:%S}  Lost {args.port} ({e}), reopening ...", file=sys.stderr, flush=True)
+                note(f"Lost {args.port} ({e}), reopening ...")
+                draw(force=True)
                 nina.reopen()
-                print(f"{dt.datetime.now():%H:%M:%S}  {args.port} back, scanning again.", file=sys.stderr, flush=True)
+                note(f"{args.port} back, scanning again.")
     except KeyboardInterrupt:
         pass
     finally:
+        if args.live:
+            draw(force=True)
+            sys.stdout.write("\x1b[?25h\n")  # cursor back
         if csv_file:
             csv_file.close()
         nina.close()
-        for addr, (rx, lost) in sorted(stats.items()):
-            total = rx + lost
-            print(f"{addr}  {names.get(addr, '?'):10s} received {rx}, lost {lost} "
-                  f"({100 * lost / total:.1f} % of {total}, from packet id gaps)", flush=True)
+        for n in sorted(nodes.values(), key=lambda n: (n.name, n.addr)):
+            total = n.rx + n.lost
+            print(f"{n.addr}  {n.name or '?':10s} received {n.rx}, lost {n.lost} "
+                  f"({100 * n.lost / total:.1f} % of {total}, from packet id gaps)", flush=True)
+        for t, i, label in marks:
+            print(f"mark #{i} {label!r:4s} {t}")
+        if marks_path and marks:
+            print(f"Marks in {marks_path}")
     if not seen_any:
         print("No matching advertisements received.")
 
